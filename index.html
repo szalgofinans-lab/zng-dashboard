@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ZNG Trading Dashboard</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>">
+<script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0a0a14;--card:#141428;--card2:#1a1a35;--accent:#0f3460;--green:#00e676;--red:#ff1744;--orange:#ff9100;--blue:#448aff;--cyan:#00bcd4;--text:#f0f0f0;--text2:#999;--border:#252545}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);height:100vh;overflow:hidden;display:flex;flex-direction:column}
+
+.topbar{background:linear-gradient(135deg,#12122a,#1a1a3a);padding:8px 12px;display:flex;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--border);gap:6px}
+.topbar h1{font-size:16px;font-weight:700;background:linear-gradient(90deg,var(--blue),var(--green));-webkit-background-clip:text;-webkit-text-fill-color:transparent;white-space:nowrap}
+.topbar .meta{font-size:11px;color:var(--text2);white-space:nowrap}
+.live-strip{display:flex;gap:8px;flex-wrap:wrap;flex:1;justify-content:flex-end}
+.live-box{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:4px 10px;min-width:200px;max-width:100%}
+.live-box .lb-title{font-size:10px;font-weight:800;color:var(--text2);text-transform:uppercase;letter-spacing:1px;display:flex;align-items:center;gap:6px;margin-bottom:3px}
+.live-box .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.live-box .dot.on{background:var(--green);box-shadow:0 0 10px var(--green);animation:pulse 1.5s infinite}
+.live-box .dot.off{background:#555}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.live-pos{font-size:13px;font-weight:700;display:flex;gap:8px;align-items:center;padding:2px 0;flex-wrap:wrap}
+.live-pos .lp-sym{font-weight:900;color:var(--cyan);font-size:14px;min-width:50px}
+.live-pos .lp-dir{font-weight:900;font-size:13px;min-width:45px}
+.live-pos .lp-dir.long{color:var(--green)}.live-pos .lp-dir.short{color:var(--red)}
+.live-pos .lp-info{color:var(--text);font-size:12px}
+.live-pos .lp-pnl{font-weight:900;font-size:14px;min-width:60px;text-align:right;margin-left:auto}
+.live-pos .lp-tag{font-weight:800;font-size:11px;padding:2px 6px;border-radius:4px}
+.live-pos .lp-tag.tp1ok{background:rgba(0,230,118,.25);color:var(--green)}
+.live-pos .lp-tag.beok{background:rgba(255,145,0,.25);color:var(--orange)}
+.live-empty{font-size:12px;color:#666;padding:3px 0}
+
+.mid-bar{display:flex;align-items:center;gap:4px;padding:6px 12px;background:var(--card);border-bottom:1px solid var(--border);flex-wrap:wrap}
+.tab{padding:5px 14px;border-radius:5px;cursor:pointer;font-size:13px;font-weight:600;border:1px solid var(--border);background:transparent;color:var(--text2);transition:all .2s}
+.tab.active{background:var(--accent);color:#fff;border-color:var(--blue)}
+.tab:hover{border-color:var(--blue)}
+.stats{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto;align-items:center}
+.stat-card{background:var(--card2);border:1px solid var(--border);border-radius:6px;padding:5px 10px;text-align:center;min-width:80px}
+.stat-card .label{font-size:9px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px}
+.stat-card .value{font-size:16px;font-weight:800;margin-top:1px}
+.stat-card .sub{font-size:10px;color:var(--text2)}
+.green{color:var(--green)}.red{color:var(--red)}.orange{color:var(--orange)}.blue{color:var(--blue)}.cyan{color:var(--cyan)}
+
+.content{flex:1;overflow:hidden;padding:0 8px 8px;display:flex;flex-direction:column}
+.table-wrap{flex:1;background:var(--card);border-radius:6px;border:1px solid var(--border);overflow:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead{position:sticky;top:0;z-index:2}
+th{background:var(--card2);color:var(--text2);font-weight:600;padding:6px 8px;text-align:left;border-bottom:2px solid var(--border);cursor:pointer;user-select:none;font-size:10px;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap}
+th:hover{color:var(--blue)}
+td{padding:5px 8px;border-bottom:1px solid var(--border);white-space:nowrap;font-size:12px}
+tr{transition:background .15s}
+tr:hover{background:var(--card2)}
+tr.win{background:rgba(0,230,118,.04)}
+tr.loss{background:rgba(255,23,68,.04)}
+tr.win td:first-child{border-left:3px solid var(--green)}
+tr.loss td:first-child{border-left:3px solid var(--red)}
+tr.be td:first-child{border-left:3px solid var(--orange)}
+.badge{display:inline-block;padding:2px 6px;border-radius:4px;font-size:11px;font-weight:700}
+.badge-long{background:rgba(0,230,118,.15);color:var(--green)}
+.badge-short{background:rgba(255,23,68,.15);color:var(--red)}
+.badge-win{background:rgba(0,230,118,.2);color:var(--green)}
+.badge-loss{background:rgba(255,23,68,.2);color:var(--red)}
+.badge-be{background:rgba(255,145,0,.15);color:var(--orange)}
+.badge-rank{background:rgba(68,138,255,.15);color:var(--blue);font-size:10px}
+.no-data{text-align:center;padding:40px;color:var(--text2);font-size:15px}
+.section-title{font-size:13px;font-weight:700;margin:10px 0 5px;padding-left:4px;color:var(--text2)}
+.weight-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:4px}
+.weight-item{display:flex;justify-content:space-between;padding:3px 8px;background:var(--card2);border-radius:4px;font-size:11px}
+.weight-item .wname{color:var(--text2)}.weight-item .wval{font-weight:700}
+
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:100;justify-content:center;align-items:center;padding:10px}
+.modal-overlay.show{display:flex}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:12px;width:100%;max-width:900px;max-height:90vh;overflow:auto;padding:16px}
+.modal h2{font-size:15px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between}
+.modal .close{cursor:pointer;font-size:24px;color:var(--text2);background:none;border:none}
+.modal .close:hover{color:var(--red)}
+.modal .info-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:5px;margin-bottom:10px}
+.modal .info-item{background:var(--card2);padding:5px 8px;border-radius:6px}
+.modal .info-item .k{font-size:9px;color:var(--text2);text-transform:uppercase}
+.modal .info-item .v{font-size:13px;font-weight:700;margin-top:1px}
+#chart-container{width:100%;height:250px;border-radius:8px;overflow:hidden;background:#131722}
+
+/* === MOBILE === */
+@media(max-width:768px){
+  .topbar{padding:6px 8px}
+  .topbar h1{font-size:14px}
+  .live-strip{flex-direction:column;width:100%}
+  .live-box{min-width:100%;max-width:100%}
+  .live-pos .lp-info{font-size:10px}
+  .mid-bar{padding:4px 8px}
+  .tab{padding:4px 10px;font-size:12px}
+  .stats{width:100%;justify-content:center;margin-left:0;margin-top:4px}
+  .stat-card{min-width:60px;padding:4px 6px}
+  .stat-card .value{font-size:14px}
+  .content{padding:0 4px 4px}
+  td{padding:4px 5px;font-size:11px}
+  th{padding:5px 5px;font-size:9px}
+  .badge{font-size:10px;padding:1px 4px}
+  .weight-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+  #chart-container{height:200px}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>ZNG Dashboard</h1>
+  <div class="meta"><span id="last-update">-</span> | <span id="next-update">-</span></div>
+  <div class="live-strip">
+    <div class="live-box" id="pos-crypto"></div>
+    <div class="live-box" id="pos-forex"></div>
+  </div>
+</div>
+
+<div class="mid-bar">
+  <div class="tab active" data-tab="crypto" onclick="switchTab('crypto')">Kripto</div>
+  <div class="tab" data-tab="forex" onclick="switchTab('forex')">Forex</div>
+  <div class="tab" data-tab="gate" onclick="switchTab('gate')">Gate Log</div>
+  <div class="tab" data-tab="weights" onclick="switchTab('weights')">Ogrenme</div>
+  <div class="stats" id="stats-area"></div>
+</div>
+
+<div class="content">
+  <div class="table-wrap" id="table-area"><div class="no-data">Yukleniyor...</div></div>
+</div>
+
+<div class="modal-overlay" id="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <h2><span id="modal-title">Trade Detay</span><button class="close" onclick="closeModal()">&times;</button></h2>
+    <div id="modal-info" class="info-grid"></div>
+    <div id="chart-container"></div>
+  </div>
+</div>
+
+<script>
+// ====== GIST AYARI ======
+const GIST_RAW_URL = 'https://gist.githubusercontent.com/szalgofinans-lab/00666b8893de1a75580a16aca05ec048/raw/zng_data.json';
+
+let allData={crypto:[],forex:[],gate_crypto:[],gate_forex:[],weights:{},live:{}};
+let currentTab='crypto';
+let sortCol='open_timestamp';
+let sortAsc=false;
+let chartObj=null;
+
+async function fetchAll(){
+  try{
+    const resp=await fetch(GIST_RAW_URL+'?t='+Date.now());
+    const d=await resp.json();
+    allData.crypto=(d.trades||{}).crypto||[];
+    allData.forex=(d.trades||{}).forex||[];
+    allData.gate_crypto=(d.gate||{}).crypto||[];
+    allData.gate_forex=(d.gate||{}).forex||[];
+    allData.weights=d.weights||{};
+    allData.live=d.live||{};
+    const upd=d.updated_at?new Date(d.updated_at).toLocaleTimeString('tr-TR'):'?';
+    document.getElementById('last-update').textContent=upd+' (gist)';
+    render();
+    renderPositions();
+  }catch(e){console.error('Fetch hata:',e)}
+}
+
+function switchTab(tab){
+  currentTab=tab;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===tab));
+  render();
+}
+
+function render(){
+  if(currentTab==='crypto'||currentTab==='forex') renderTrades();
+  else if(currentTab==='gate') renderGate();
+  else if(currentTab==='weights') renderWeights();
+}
+
+function getTP(t){
+  const tp2=t.tp2_price||0;
+  const tp1=t.tp_price||0;
+  if(tp2>0&&tp1===0) return tp2;
+  return tp1||tp2;
+}
+
+function computeStats(trades){
+  const wins=trades.filter(t=>(t.pnl_r||0)>0).length;
+  const losses=trades.filter(t=>(t.pnl_r||0)<0).length;
+  const total=trades.length;
+  const wr=total?((wins/total)*100).toFixed(1):0;
+  const netR=trades.reduce((s,t)=>s+(t.pnl_r||0),0).toFixed(2);
+  const last7d=trades.filter(t=>{const d=new Date(t.open_timestamp);return(Date.now()-d.getTime())<7*86400000});
+  const wr7=last7d.length?((last7d.filter(t=>(t.pnl_r||0)>0).length/last7d.length)*100).toFixed(1):'-';
+  return{wins,losses,total,wr,netR,last7d:last7d.length,wr7};
+}
+
+function renderTrades(){
+  const trades=currentTab==='crypto'?allData.crypto:allData.forex;
+  const s=computeStats(trades);
+  document.getElementById('stats-area').innerHTML=`
+    <div class="stat-card"><div class="label">Trade</div><div class="value blue">${s.total}</div></div>
+    <div class="stat-card"><div class="label">Win Rate</div><div class="value ${parseFloat(s.wr)>=40?'green':'red'}">${s.wr}%</div><div class="sub">${s.wins}W / ${s.losses}L</div></div>
+    <div class="stat-card"><div class="label">Net R</div><div class="value ${parseFloat(s.netR)>=0?'green':'red'}">${s.netR}R</div></div>
+    <div class="stat-card"><div class="label">7 Gun</div><div class="value blue">${s.last7d}</div><div class="sub">WR ${s.wr7}%</div></div>
+  `;
+  const sorted=[...trades].sort((a,b)=>{
+    let va=a[sortCol],vb=b[sortCol];
+    if(typeof va==='string') return sortAsc?va.localeCompare(vb):vb.localeCompare(va);
+    return sortAsc?(va||0)-(vb||0):(vb||0)-(va||0);
+  });
+  let html=`<table><thead><tr>
+    <th onclick="sortBy('open_timestamp')">Tarih</th>
+    <th onclick="sortBy('symbol')">Sembol</th>
+    <th onclick="sortBy('direction')">Yon</th>
+    <th onclick="sortBy('pattern_type')">Pattern</th>
+    <th>Entry</th><th>SL</th><th>TP</th>
+    <th onclick="sortBy('pnl_r')">PnL</th>
+    <th onclick="sortBy('close_reason')">Kapanma</th>
+    <th>TF</th>
+    <th onclick="sortBy('komando_label')">Rutbe</th>
+    <th>Sure</th>
+  </tr></thead><tbody>`;
+  for(const t of sorted){
+    const pr=t.pnl_r||0;
+    const cls=pr>0?'win':pr<0?'loss':t.close_reason==='BE'?'be':'unknown';
+    const dt=t.open_timestamp?new Date(t.open_timestamp).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'?';
+    const dur=t.duration_seconds?formatDuration(t.duration_seconds):'?';
+    const idx=trades.indexOf(t);
+    const tp=getTP(t);
+    html+=`<tr class="${cls}" onclick="showTrade('${currentTab}',${idx})">
+      <td>${dt}</td>
+      <td><b>${t.symbol||'?'}</b></td>
+      <td><span class="badge badge-${(t.direction||'').toLowerCase()}">${t.direction||'?'}</span></td>
+      <td>${t.pattern_type||'-'}</td>
+      <td>${fmtPrice(t.entry_price)}</td>
+      <td>${fmtPrice(t.sl_price)}</td>
+      <td>${tp?fmtPrice(tp):'-'}</td>
+      <td class="${pr>0?'green':pr<0?'red':''}" style="font-weight:800">${pr>=0?'+':''}${pr.toFixed(2)}R</td>
+      <td><span class="badge badge-${cls}">${t.close_reason||'?'}</span></td>
+      <td>${t.timeframe||'?'}m</td>
+      <td><span class="badge badge-rank">${t.komando_label||'-'}</span></td>
+      <td>${dur}</td>
+    </tr>`;
+  }
+  html+=`</tbody></table>`;
+  if(!sorted.length) html=`<div class="no-data">Henuz trade kaydi yok</div>`;
+  document.getElementById('table-area').innerHTML=html;
+}
+
+function renderGate(){
+  const crypto=allData.gate_crypto,forex=allData.gate_forex;
+  const all=[...crypto.map(g=>({...g,_src:'crypto'})),...forex.map(g=>({...g,_src:'forex'}))];
+  all.sort((a,b)=>(b.ts||'').localeCompare(a.ts||''));
+  const gir=all.filter(g=>g.decision==='GIR').length;
+  const engel=all.filter(g=>g.decision==='ENGEL').length;
+  const total=all.length;
+  const passRate=total?((gir/total)*100).toFixed(0):'-';
+  const cThresh=allData.weights?.crypto_threshold||55;
+  const fThresh=allData.weights?.forex_threshold||55;
+  document.getElementById('stats-area').innerHTML=`
+    <div class="stat-card"><div class="label">Sinyal</div><div class="value blue">${total}</div></div>
+    <div class="stat-card"><div class="label">GIR</div><div class="value green">${gir}</div></div>
+    <div class="stat-card"><div class="label">ENGEL</div><div class="value red">${engel}</div></div>
+    <div class="stat-card"><div class="label">Gecis</div><div class="value ${parseInt(passRate)>=50?'green':'orange'}">${passRate}%</div></div>
+    <div class="stat-card"><div class="label">Esik (K/F)</div><div class="value orange">${cThresh}/${fThresh}</div></div>
+  `;
+  let html=`<table><thead><tr>
+    <th>Zaman</th><th>Src</th><th>Sembol</th><th>Yon</th><th>Pattern</th>
+    <th>Puan</th><th>Karar</th><th>Sebep</th><th>Sonuc</th><th>Shadow</th>
+  </tr></thead><tbody>`;
+  for(const g of all.slice(0,200)){
+    const dt=g.ts?new Date(g.ts).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'?';
+    const isGir=g.decision==='GIR';
+    const p=g.ai_potential||0;
+    const defThresh=g._src==='crypto'?cThresh:fThresh;
+    const thresh=g.threshold||defThresh;
+    const pClr=p>thresh?'green':p>(thresh-5)?'orange':'red';
+    html+=`<tr>
+      <td>${dt}</td>
+      <td>${g._src}</td>
+      <td><b>${g.symbol||'?'}</b></td>
+      <td><span class="badge badge-${(g.direction||'').toLowerCase()}">${g.direction||'?'}</span></td>
+      <td>${g.pattern||'-'}</td>
+      <td style="font-weight:800" class="${pClr}">${p>=0?p.toFixed(0):'?'}<span style="color:#666;font-size:10px">/${typeof thresh==='number'?thresh.toFixed(1):thresh}</span></td>
+      <td><span class="badge badge-${isGir?'win':'loss'}">${g.decision||'?'}</span></td>
+      <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis">${g.ai_reason||'-'}</td>
+      <td>${g.trade_result||'-'}</td>
+      <td>${g.shadow_result||'-'}</td>
+    </tr>`;
+  }
+  html+=`</tbody></table>`;
+  if(!all.length) html=`<div class="no-data">Henuz gate kaydi yok</div>`;
+  document.getElementById('table-area').innerHTML=html;
+}
+
+function renderWeights(){
+  const cw=allData.weights.crypto||{};
+  const fw=allData.weights.forex||{};
+  const ch=allData.weights.crypto_history||[];
+  const fh=allData.weights.forex_history||[];
+  document.getElementById('stats-area').innerHTML=`
+    <div class="stat-card"><div class="label">Kripto</div><div class="value blue">${cw.learning_cycles||0}</div><div class="sub">Esik: ${cw.threshold||55}</div></div>
+    <div class="stat-card"><div class="label">Forex</div><div class="value blue">${fw.learning_cycles||0}</div><div class="sub">Esik: ${fw.threshold||55}</div></div>
+  `;
+  let html='';
+  html+=`<div class="section-title">Kripto Agirliklari</div><div class="weight-grid">`;
+  const cwW=cw.weights||{};
+  for(const[k,v]of Object.entries(cwW).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]))){
+    const cls=v>0?'green':v<0?'red':'';
+    html+=`<div class="weight-item"><span class="wname">${k}</span><span class="wval ${cls}">${v>0?'+':''}${v}</span></div>`;
+  }
+  html+=`</div>`;
+  html+=`<div class="section-title" style="margin-top:14px">Forex Agirliklari</div><div class="weight-grid">`;
+  const fwW=fw.weights||{};
+  for(const[k,v]of Object.entries(fwW).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]))){
+    const cls=v>0?'green':v<0?'red':'';
+    html+=`<div class="weight-item"><span class="wname">${k}</span><span class="wval ${cls}">${v>0?'+':''}${v}</span></div>`;
+  }
+  html+=`</div>`;
+  const allHist=[...ch.map(h=>({...h,_src:'crypto'})),...fh.map(h=>({...h,_src:'forex'}))];
+  allHist.sort((a,b)=>(b.ts||'').localeCompare(a.ts||''));
+  if(allHist.length){
+    html+=`<div class="section-title" style="margin-top:14px">Ogrenme Gecmisi</div><table><thead><tr>
+      <th>Zaman</th><th>Src</th><th>Dongu</th><th>Esik</th><th>Sebep</th>
+    </tr></thead><tbody>`;
+    for(const h of allHist.slice(0,50)){
+      const dt=h.ts?new Date(h.ts).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'?';
+      html+=`<tr><td>${dt}</td><td>${h._src}</td><td>#${h.cycle||'?'}</td><td>${h.threshold||'?'}</td><td style="max-width:250px;overflow:hidden;text-overflow:ellipsis">${h.reason||'-'}</td></tr>`;
+    }
+    html+=`</tbody></table>`;
+  }
+  if(!Object.keys(cwW).length&&!Object.keys(fwW).length)
+    html=`<div class="no-data">Henuz ogrenme baslamadi</div>`;
+  document.getElementById('table-area').innerHTML=html;
+}
+
+function showTrade(source,idx){
+  const trades=source==='crypto'?allData.crypto:allData.forex;
+  const t=trades[idx];
+  if(!t) return;
+  document.getElementById('modal-title').textContent=`${t.symbol} ${t.direction} — ${t.pattern_type||''}`;
+  const pr=t.pnl_r||0;
+  const cls=pr>0?'green':pr<0?'red':'orange';
+  const tp=getTP(t);
+  document.getElementById('modal-info').innerHTML=`
+    <div class="info-item"><div class="k">Entry</div><div class="v">${fmtPrice(t.entry_price)}</div></div>
+    <div class="info-item"><div class="k">SL</div><div class="v red">${fmtPrice(t.sl_price)}</div></div>
+    <div class="info-item"><div class="k">TP</div><div class="v green">${tp?fmtPrice(tp):'-'}</div></div>
+    ${t.tp2_price&&t.tp2_price>0?`<div class="info-item"><div class="k">TP2</div><div class="v green">${fmtPrice(t.tp2_price)}</div></div>`:''}
+    <div class="info-item"><div class="k">PnL</div><div class="v ${cls}">${pr>=0?'+':''}${pr.toFixed(3)}R</div></div>
+    <div class="info-item"><div class="k">Kapanma</div><div class="v">${t.close_reason||'?'}</div></div>
+    <div class="info-item"><div class="k">Sure</div><div class="v">${t.duration_seconds?formatDuration(t.duration_seconds):'?'}</div></div>
+    <div class="info-item"><div class="k">TF</div><div class="v">${t.timeframe||'?'}m</div></div>
+    <div class="info-item"><div class="k">MAE/MFE</div><div class="v">${(t.mae_r||0).toFixed(2)}/${(t.mfe_r||0).toFixed(2)}</div></div>
+    <div class="info-item"><div class="k">Rutbe</div><div class="v">${t.komando_label||'-'}</div></div>
+  `;
+  document.getElementById('modal-overlay').classList.add('show');
+  if(source==='crypto'&&t.symbol&&t.open_timestamp){loadChart(t)}
+  else{document.getElementById('chart-container').innerHTML='<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#888">Grafik sadece kripto icin</div>'}
+}
+
+async function loadChart(t){
+  const container=document.getElementById('chart-container');
+  container.innerHTML='<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#888">Yukleniyor...</div>';
+  const openMs=new Date(t.open_timestamp).getTime();
+  const closeMs=t.close_timestamp?new Date(t.close_timestamp).getTime():Date.now();
+  const tf=t.timeframe||15;
+  const padding=tf*60*1000*20;
+  try{
+    const url=`https://api.bybit.com/v5/market/kline?category=linear&symbol=${encodeURIComponent(t.symbol)}&interval=${tf}&start=${openMs-padding}&end=${closeMs+padding}&limit=200`;
+    const resp=await fetch(url);
+    const data=await resp.json();
+    if(data.retCode!==0){container.innerHTML=`<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#888">API hata</div>`;return}
+    const result=data.result?.list||[];
+    const candles=[];
+    for(const c of [...result].reverse()){
+      candles.push({time:parseInt(c[0])/1000,open:parseFloat(c[1]),high:parseFloat(c[2]),low:parseFloat(c[3]),close:parseFloat(c[4]),volume:parseFloat(c[5])});
+    }
+    if(!candles.length){container.innerHTML=`<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#888">Veri yok</div>`;return}
+    container.innerHTML='';
+    if(chartObj){try{chartObj.remove()}catch(e){}}
+    const chart=LightweightCharts.createChart(container,{width:container.clientWidth,height:container.clientHeight,layout:{background:{type:'Solid',color:'#131722'},textColor:'#d1d4dc'},grid:{vertLines:{color:'#1e222d'},horzLines:{color:'#1e222d'}},timeScale:{timeVisible:true,secondsVisible:false},crosshair:{mode:0}});
+    chartObj=chart;
+    const cs=chart.addCandlestickSeries({upColor:'#26a69a',downColor:'#ef5350',borderVisible:false,wickUpColor:'#26a69a',wickDownColor:'#ef5350'});
+    cs.setData(candles);
+    cs.createPriceLine({price:t.entry_price,color:'#448aff',lineWidth:2,lineStyle:0,axisLabelVisible:true,title:'ENTRY'});
+    cs.createPriceLine({price:t.sl_price,color:'#ff1744',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'SL'});
+    const tp=getTP(t);
+    if(tp) cs.createPriceLine({price:tp,color:'#00e676',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'TP'});
+    chart.timeScale().fitContent();
+    new ResizeObserver(()=>{chart.applyOptions({width:container.clientWidth})}).observe(container);
+  }catch(e){container.innerHTML=`<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#888">Hata: ${e.message}</div>`}
+}
+
+function closeModal(){document.getElementById('modal-overlay').classList.remove('show')}
+function sortBy(col){if(sortCol===col)sortAsc=!sortAsc;else{sortCol=col;sortAsc=false;}render();}
+function fmtPrice(p){
+  if(p===undefined||p===null||p===0) return '-';
+  if(Math.abs(p)<1) return p.toFixed(5);
+  if(Math.abs(p)<100) return p.toFixed(4);
+  return p.toFixed(2);
+}
+function formatDuration(sec){
+  if(sec<60) return sec+'sn';
+  if(sec<3600) return Math.floor(sec/60)+'dk';
+  const h=Math.floor(sec/3600),m=Math.floor((sec%3600)/60);
+  return h+'sa '+m+'dk';
+}
+
+let livePrices={};
+async function fetchPrices(){
+  const cLive=allData.live.crypto||{};
+  const syms=Object.keys(cLive).filter(s=>cLive[s].position_side);
+  if(!syms.length) return;
+  try{
+    const url='https://api.bybit.com/v5/market/tickers?category=linear';
+    const resp=await fetch(url);
+    const data=await resp.json();
+    if(data.retCode===0){
+      const wanted=new Set(syms);
+      for(const t of(data.result?.list||[])){
+        if(wanted.has(t.symbol)) livePrices[t.symbol]=parseFloat(t.lastPrice);
+      }
+    }
+  }catch(e){}
+}
+
+function calcPnlR(entry,sl,curPrice,isLong){
+  if(!entry||!sl||!curPrice) return null;
+  const risk=Math.abs(entry-sl);
+  if(risk<0.00001) return null;
+  const pnl=isLong?(curPrice-entry):(entry-curPrice);
+  return pnl/risk;
+}
+
+function fmtPnl(pnlR){
+  if(pnlR===null||pnlR===undefined) return `<span class="lp-pnl" style="color:#666">—</span>`;
+  const c=pnlR>=0?'var(--green)':'var(--red)';
+  const s=pnlR>=0?'+':'';
+  return `<span class="lp-pnl" style="color:${c}">${s}${pnlR.toFixed(2)}R</span>`;
+}
+
+async function renderPositions(){
+  await fetchPrices();
+  // KRIPTO
+  const cLive=allData.live.crypto||{};
+  const cKeys=Object.entries(cLive).filter(([,s])=>s.position_side);
+  let cHtml=`<div class="lb-title"><span class="dot ${cKeys.length?'on':'off'}"></span>KRIPTO (${cKeys.length})</div>`;
+  if(cKeys.length){
+    for(const[sym,s]of cKeys){
+      const isLong=s.position_side==='Buy'||s.position_side==='LONG';
+      const dir=isLong?'LONG':'SHORT';
+      const entry=s.bull_active?s.bull_entry:s.bear_active?s.bear_entry:0;
+      const sl=s.sl_price||0;
+      const tp=s.tp1_price||s.tp2_price||0;
+      const curPrice=livePrices[sym]||0;
+      const pnlR=calcPnlR(entry,sl,curPrice,isLong);
+      let tags='';
+      if(s.tp1_done) tags+=`<span class="lp-tag tp1ok">TP1</span> `;
+      if(s.be_done) tags+=`<span class="lp-tag beok">BE</span> `;
+      cHtml+=`<div class="live-pos">
+        <span class="lp-sym">${sym.replace('USDT','')}</span>
+        <span class="lp-dir ${dir.toLowerCase()}">${dir}</span>
+        <span class="lp-info">E:${fmtPrice(entry)} SL:${fmtPrice(sl)}</span>
+        ${tags}${fmtPnl(pnlR)}
+      </div>`;
+    }
+  }else{cHtml+=`<div class="live-empty">Pozisyon yok</div>`}
+  document.getElementById('pos-crypto').innerHTML=cHtml;
+
+  // FOREX
+  const fLive=allData.live.forex||{};
+  let hasFx=false,fxCount=0,fHtml='';
+  for(const[sym,s]of Object.entries(fLive)){
+    for(const{side,dir,cls}of[{side:s.bull,dir:'LONG',cls:'long'},{side:s.bear,dir:'SHORT',cls:'short'}]){
+      if(!side||(!side.tickets?.length&&!side.order_placed)) continue;
+      hasFx=true;fxCount++;
+      const entry=side.fill_price||side.entry||0;
+      const origSl=side.original_sl||side.sl||0;
+      const sl=side.sl||0;
+      const curPrice=side.current_price||0;
+      const isLong=dir==='LONG';
+      const pnlR=calcPnlR(entry,origSl,curPrice,isLong);
+      const filled=!!side.fill_price;
+      const tag=filled?'':'<span class="lp-tag" style="background:rgba(255,255,255,.1);color:#888;font-size:10px">PENDING</span>';
+      fHtml+=`<div class="live-pos">
+        <span class="lp-sym">${sym}</span>
+        <span class="lp-dir ${cls}">${dir}</span>
+        <span class="lp-info">E:${fmtPrice(entry)} SL:${fmtPrice(sl)}</span>
+        ${tag}${fmtPnl(pnlR)}
+      </div>`;
+    }
+  }
+  fHtml=`<div class="lb-title"><span class="dot ${hasFx?'on':'off'}"></span>FOREX (${fxCount})</div>`+fHtml;
+  if(!hasFx) fHtml+=`<div class="live-empty">Pozisyon yok</div>`;
+  document.getElementById('pos-forex').innerHTML=fHtml;
+}
+
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+fetchAll();
+setInterval(fetchAll,5*60*1000);
+setInterval(()=>{
+  const now=Date.now();
+  const next=Math.ceil(now/(5*60*1000))*(5*60*1000);
+  const rem=Math.max(0,Math.floor((next-now)/1000));
+  document.getElementById('next-update').textContent=Math.floor(rem/60)+':'+String(rem%60).padStart(2,'0');
+},1000);
+</script>
+</body>
+</html>
